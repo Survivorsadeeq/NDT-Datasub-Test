@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NDT TECH Admin</title>
+<style>
+:root{--bg:#eef4f2;--card:#fff;--ink:#0d2b2a;--brand:#00695c;--line:#b7cdc8;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#0e1d1c;--card:#172b29;--ink:#e6f2ef;--brand:#2a9d8f;--line:#35524e;color-scheme:dark}}
+body{margin:0;padding:20px;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:380px;margin:auto}
+input,select,button{box-sizing:border-box;width:100%;padding:12px;margin:6px 0;font:inherit;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+button{background:var(--brand);border-color:var(--brand);color:#fff;font-weight:600}
+button.plain{background:none;color:var(--ink);border-color:var(--line)}
+#balance{font-size:2.6rem;font-weight:700;margin:0}
+[hidden]{display:none}
+
+:root{--bg:#F5F7FA;--card:#fff;--ink:#0B1F3A;--brand:#0B1F3A;--line:#cbd5e1;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#0B1F3A;--card:#142E50;--ink:#F5F7FA;--brand:#1f4577;--line:#35527a;color-scheme:dark}}
+h1{border-bottom:4px solid #D4AF37;padding-bottom:6px}h2{margin-top:28px}
+#balance{background:#0B1F3A;color:#fff;border:2px solid #D4AF37;border-radius:16px;padding:18px}
+li{margin:6px 0;overflow-wrap:anywhere}
+</style>
+<link rel="manifest" href="/manifest.json">
+<meta name="theme-color" content="#0B1F3A">
+<link rel="apple-touch-icon" href="/icon-192.png">
+</head>
+<body>
+<main>
+<h1>Admin</h1>
+<p id="msg" role="status">Loading…</p>
+<h2>Totals</h2><ul id="totals"></ul>
+<h2>Open complaints</h2><ul id="tickets"></ul>
+<h2>Customers</h2><ul id="customers"></ul>
+<h2>Purchases</h2><ul id="transactions"></ul>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+const sb = supabase.createClient('https://uwohhxwyepucemqrybos.supabase.co', 'sb_publishable_vmUV7Fe-PNPSDNEl9EhGEw__fP2LGAo');
+const $ = id => document.getElementById(id);
+function item(text, label, action) {
+  const li = Object.assign(document.createElement('li'), { textContent: text });
+  if (label) li.append(Object.assign(document.createElement('button'), { textContent: label, className: 'plain', onclick: action }));
+  return li;
+}
+async function run(name, args) {
+  const { error } = await sb.rpc(name, args);
+  if (error) return alert(error.message);
+  load();
+}
+async function load() {
+  const { data, error } = await sb.rpc('admin_overview');
+  if (error) return $('msg').textContent = 'Sign in to the main page with the administrator account first.';
+  $('msg').textContent = '';
+  const fill = (id, rows) => $(id).replaceChildren(...rows);
+  fill('totals', [item('Customers: ' + data.totals.customers), item('Wallet balances: ₦' + data.totals.wallet_balances), item('Total funding: ₦' + data.totals.funding)]);
+  fill('tickets', data.tickets.map(t => item(`${t.customer_id}: ${t.message}`, 'Reply and close', () => {
+    const p_reply = prompt('Reply'); if (p_reply) run('admin_reply', { p_ticket: t.id, p_reply });
+  })));
+  fill('customers', data.customers.map(c => {
+    const next = c.status === 'active' ? 'suspended' : 'active';
+    return item(`${c.customer_id} ${c.full_name}: ₦${c.balance}, ${c.status}`, next === 'active' ? 'Activate' : 'Suspend', () => {
+      const p_reason = prompt('Reason'); if (p_reason) run('admin_set_status', { p_user: c.id, p_status: next, p_reason });
+    });
+  }));
+  fill('transactions', data.transactions.map(t => item(`${t.kind} ₦${t.amount} ${t.status}, ${t.reference}`)));
+}
+load();
+</script>
+<script>navigator.serviceWorker?.register('/sw.js').catch(() => {});</script>
+</body>
+</html>
