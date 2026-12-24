@@ -1,0 +1,336 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NDT TECH</title>
+<style>
+:root{--bg:#0B1F3A;--card:#17355c;--ink:#fff;--soft:#b6c3d9;--line:#2c4a73;--navy:#0B1F3A;--gold:#D4AF37;color-scheme:dark}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:420px;margin:auto;padding:16px 16px 96px}
+header b{font-size:1.25rem;letter-spacing:.02em}header small,.soft,footer{color:var(--soft)}header small{display:block}
+h2{font-size:1.15rem;margin:20px 0 8px}
+input,select,button{width:100%;min-height:48px;padding:10px 14px;margin:6px 0;font:inherit;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+button{background:var(--navy);border-color:var(--navy);color:#fff;font-weight:600}
+button.plain{background:none;color:var(--ink);border-color:var(--line)}
+button:disabled{opacity:.5}:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.wallet{background:var(--navy);color:#fff;border-radius:20px;padding:20px;margin-top:14px;border-bottom:5px solid var(--gold)}
+.wallet p{margin:0}#balance{font-size:2.5rem;font-weight:700}
+.wallet button{width:auto;min-height:36px;margin:8px 0 0;background:none;border-color:#ffffff55}
+#fund button{background:var(--gold);border-color:var(--gold);color:var(--navy)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.grid a{display:block;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;text-decoration:none;color:var(--ink);font-weight:600}
+.grid span{display:block;font-size:1.7rem}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav a{flex:1;text-align:center;padding:12px 0;color:var(--soft);text-decoration:none;font-weight:600}
+nav a[aria-current]{color:var(--ink);box-shadow:inset 0 3px var(--gold)}
+ul{list-style:none;padding:0}li{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin:8px 0;overflow-wrap:anywhere}
+li strong{display:flex;justify-content:space-between;text-transform:capitalize}
+em{font-style:normal;font-size:.8rem;border-radius:99px;padding:1px 10px;background:#fdecb8;color:#5c4300}
+em.success{background:#cdeed8;color:#0f5a2c}em.refunded,em.failed{background:#fadada;color:#8a1c1c}
+#msg{position:fixed;left:16px;right:16px;bottom:64px;max-width:388px;margin:auto;background:var(--ink);color:var(--bg);border-radius:10px;padding:10px 14px}
+#msg:empty{display:none}
+header{display:flex;align-items:center;gap:12px}header>div{flex:1}header small{color:var(--gold)}
+svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.logo{background:var(--gold);color:var(--navy);border-radius:14px;padding:10px;display:flex}header a{color:#fff}body:has(#home[hidden]) header a{display:none}
+.wallet{background:var(--card);border:0}.row{display:flex;justify-content:space-between;align-items:center;gap:8px;color:var(--gold)}
+.wallet #refresh{color:#fff}#status{color:#4ade80;background:#14532d66;border-radius:99px;padding:2px 12px;font-size:.85rem}
+.wallet #open{width:100%;min-height:52px;background:var(--gold);border-color:var(--gold);color:var(--navy);margin-top:12px}
+.grid a{min-height:120px}.grid svg{color:var(--gold);display:block;margin-bottom:22px}
+.title{display:flex;justify-content:space-between;align-items:center}.title a{color:var(--gold);text-decoration:none}
+button{border-color:var(--line)}
+footer{text-align:center;font-size:.8rem;margin-top:28px}
+</style>
+<link rel="manifest" href="/manifest.json">
+<meta name="theme-color" content="#0B1F3A">
+<link rel="apple-touch-icon" href="/icon-192.png">
+</head>
+<body>
+<main>
+<header><span class="logo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg></span><div><b>NDT TECH</b><small>Smart Payments</small></div><a href="#profile" aria-label="Alerts"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 7 3 7 3 9H3c0-2 3-2 3-9M10 21h4"/></svg></a></header>
+
+<form id="auth">
+  <input id="name" placeholder="Full name (for new accounts)" autocomplete="name">
+  <input id="email" type="email" placeholder="Email" required autocomplete="email">
+  <input id="password" type="password" placeholder="Password (6+ characters)" required minlength="6">
+  <button value="in">Sign in</button>
+  <button value="up" class="plain">Create account</button>
+  <button type="button" id="forgot" class="plain">Forgot password</button>
+</form>
+
+<section id="home" hidden>
+<div data-view="home">
+<div class="wallet"><p id="who"></p><p class="soft">Total wallet balance</p><p id="balance">₦0.00</p>
+<div class="row"><button id="refresh">Refresh balance</button><span id="status"></span></div>
+<button id="open" type="button" aria-controls="fund">⊕ Fund Wallet</button>
+<form id="fund" hidden>
+    <input id="amount" type="number" min="100" step="1" placeholder="Amount in naira (100 or more)" required>
+    <button>Fund wallet</button>
+  </form></div>
+<h2>Quick Services</h2>
+<div class="grid"><a href="#airtime"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 2h10a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1M12 18h.01"/></svg>Airtime</a><a href="#data"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9a15 15 0 0 1 20 0M5 13a10 10 0 0 1 14 0M9 17a4 4 0 0 1 6 0M12 20h.01"/></svg>Buy Data</a><a href="#bill" data-kind="electricity"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>Electricity</a><a href="#bill" data-kind="cable"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h18v13H3zM8 2l4 5 4-5"/></svg>Cable TV</a></div>
+<div class="title"><h2>Recent Transactions</h2><a href="#history">View all</a></div>
+<ul id="recent"></ul>
+<p class="soft">Test mode: no real airtime, data or bills are delivered.</p>
+</div>
+<div data-view="airtime" hidden>
+<h2>Buy airtime</h2>
+<form id="airtime">
+    <select id="network" aria-label="Network"><option value="mtn">MTN</option><option value="airtel">Airtel</option><option value="glo">Glo</option><option value="etisalat">9mobile</option></select>
+    <input id="phone" type="tel" pattern="0[0-9]{10}" placeholder="Phone number (11 digits)" required>
+    <input id="airamount" type="number" min="50" max="50000" step="1" placeholder="Airtime amount (50 or more)" required>
+    <button>Buy airtime</button>
+  </form>
+</div>
+<div data-view="data" hidden>
+<h2>Buy data</h2>
+<form id="data">
+    <select id="dnet" aria-label="Data network" required><option value="">Choose network</option><option value="mtn">MTN</option><option value="airtel">Airtel</option><option value="glo">Glo</option><option value="etisalat">9mobile</option></select>
+    <select id="plan" aria-label="Data plan" required><option value="">Choose a network first</option></select>
+    <input id="dphone" type="tel" pattern="0[0-9]{10}" placeholder="Phone number (11 digits)" required>
+    <button>Buy data</button>
+  </form>
+</div>
+<div data-view="bill" hidden>
+<h2>Pay a bill</h2>
+<form id="bill">
+    <select id="kind" aria-label="Bill type"><option value="electricity">Electricity</option><option value="cable">Cable TV</option></select>
+    <select id="provider" aria-label="Provider" required></select>
+    <select id="extra" aria-label="Meter type or package" required></select>
+    <input id="number" inputmode="numeric" pattern="[0-9]{8,15}" placeholder="Meter or smartcard number" required>
+    <input id="billamount" type="number" min="500" max="100000" placeholder="Amount (500 or more)">
+    <input id="bphone" type="tel" pattern="0[0-9]{10}" placeholder="Your phone number" required>
+    <button>Verify and pay</button>
+  </form>
+</div>
+<div data-view="history" hidden>
+<h2>History</h2>
+<button id="check" class="plain">Check pending purchases</button><ul id="history"></ul>
+</div>
+<div data-view="support" hidden>
+<h2>Support</h2>
+<form id="support"><input id="complaint" minlength="5" maxlength="1000" placeholder="Describe the problem (add the reference)" required><button>Send complaint</button></form>
+  <ul id="tickets"></ul>
+</div>
+<div data-view="profile" hidden>
+<h2>Profile</h2>
+<p id="me"></p><h2>Alerts</h2><ul id="alerts"></ul><button id="out" class="plain">Sign out</button>
+</div>
+<nav><a href="#home">Home</a><a href="#history">History</a><a href="#support">Support</a><a href="#profile">Profile</a></nav>
+</section>
+
+<p id="msg" role="status"></p>
+<footer>© 2026 NDT TECH. All rights reserved.</footer>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+const sb = supabase.createClient('https://uwohhxwyepucemqrybos.supabase.co', 'sb_publishable_vmUV7Fe-PNPSDNEl9EhGEw__fP2LGAo');
+const $ = id => document.getElementById(id);
+const say = text => $('msg').textContent = text;
+
+async function history() {
+  const rows = (await Promise.all(['airtime', 'data', 'electricity', 'cable'].map(async kind => {
+    const { data } = await sb.from(kind + '_transactions').select('amount,recipient,status,created_at,reference,details').order('created_at', { ascending: false }).limit(10);
+    return (data ?? []).map(r => ({ ...r, kind }));
+  }))).flat().sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 10);
+  $('history').replaceChildren(...rows.map(r => {
+    const li = document.createElement('li');
+    const add = (tag, text) => li.appendChild(Object.assign(document.createElement(tag), { textContent: text }));
+    const head = add('strong', `${r.kind} ₦${(r.amount / 100).toLocaleString('en-NG')}`);
+    head.appendChild(Object.assign(document.createElement('em'), { textContent: r.status, className: r.status }));
+    add('div', `${r.recipient}, ${new Date(r.created_at).toLocaleString('en-NG')}`);
+    add('small', `Ref ${r.reference}${r.details?.token ? '. ' + r.details.token : ''}`);
+    return li;
+  }));
+  $('recent').replaceChildren(...[...$('history').children].slice(0, 3).map(li => li.cloneNode(true)));
+  if (!rows.length) $('recent').replaceChildren(Object.assign(document.createElement('li'), { textContent: 'No transactions yet. Pick a service above.' }));
+}
+
+async function inbox() {
+  const list = (id, rows) => $(id).replaceChildren(...(rows ?? []).map(text => Object.assign(document.createElement('li'), { textContent: text })));
+  const [n, t] = await Promise.all([
+    sb.from('notifications').select('message').order('created_at', { ascending: false }).limit(5),
+    sb.from('support_tickets').select('message,reply,status').order('created_at', { ascending: false }).limit(5)]);
+  list('alerts', n.data?.map(x => x.message));
+  list('tickets', t.data?.map(x => `${x.message} [${x.status}]${x.reply ? ' Reply: ' + x.reply : ''}`));
+}
+
+async function show() {
+  const { data: { session } } = await sb.auth.getSession();
+  $('auth').hidden = !!session;
+  $('home').hidden = !session;
+  if (!session) return;
+  history();
+  inbox();
+  const [p, w] = await Promise.all([
+    sb.from('profiles').select('full_name,customer_id,status').single(),
+    sb.from('wallets').select('balance').single()
+  ]);
+  $('me').textContent = session.user.email;
+  if (p.error || w.error) return say('Could not load your wallet: ' + (p.error || w.error).message);
+  $('status').textContent = p.data.status === 'active' ? 'Active' : 'Suspended';
+  $('who').textContent = (p.data.full_name || session.user.email) + ' (' + p.data.customer_id + ')';
+  $('balance').textContent = '₦' + (w.data.balance / 100).toLocaleString('en-NG', { minimumFractionDigits: 2 });
+}
+
+$('auth').onsubmit = async e => {
+  e.preventDefault();
+  const creds = { email: $('email').value, password: $('password').value };
+  say('Please wait…');
+  const { data, error } = e.submitter.value === 'up'
+    ? await sb.auth.signUp({ ...creds, options: { data: { full_name: $('name').value } } })
+    : await sb.auth.signInWithPassword(creds);
+  if (error) return say(error.message);
+  say(data.session ? '' : 'Check your email to confirm your account, then sign in here.');
+  show();
+};
+
+$('fund').onsubmit = async e => {
+  e.preventDefault();
+  say('Opening Paystack…');
+  const { data, error } = await sb.functions.invoke('paystack-initialize', {
+    body: { amount: Math.round(Number($('amount').value) * 100) }
+  });
+  if (error) {
+    const detail = await error.context?.json?.().catch(() => null);
+    return say(detail?.error || error.message);
+  }
+  say('After paying, come back to this page and tap Refresh balance.');
+  location.href = data.authorization_url;
+};
+
+async function airtime(body, fn = 'airtime') {
+  const { data, error } = await sb.functions.invoke(fn, { body });
+  if (!error) return data;
+  const detail = await error.context?.json?.().catch(() => null);
+  say(detail?.error || 'No clear answer. Tap Check pending purchases before buying again.');
+}
+
+$('airtime').onsubmit = async e => {
+  e.preventDefault();
+  const network = $('network').value, phone = $('phone').value, amount = Number($('airamount').value);
+  if (!confirm(`Buy ₦${amount} ${$('network').selectedOptions[0].text} airtime for ${phone}?`)) return;
+  const button = e.submitter;
+  button.disabled = true;
+  say('Processing…');
+  const data = await airtime({ network, phone, amount, key: crypto.randomUUID() });
+  if (data) say({ success: 'Airtime delivered.', refunded: 'Purchase failed. Your money was returned.' }[data.status] || 'Pending. Tap Check pending purchases shortly.');
+  await show();
+  button.disabled = false;
+};
+
+$('check').onclick = async () => {
+  say('Checking…');
+  const results = [];
+  for (const fn of ['airtime', 'data', 'bills']) results.push(...((await airtime({ action: 'check' }, fn))?.results ?? []));
+  say(results.length ? 'Results: ' + results.join(', ') : 'No pending purchases found.');
+  show();
+};
+
+$('dnet').onchange = async () => {
+  const network = $('dnet').value;
+  $('plan').replaceChildren(new Option('Loading plans…', ''));
+  const res = network && await airtime({ action: 'plans', network }, 'data');
+  if (network !== $('dnet').value) return;
+  $('plan').replaceChildren(new Option('Choose a plan', ''), ...(res?.plans ?? []).map(p => {
+    const o = new Option(`${p.name} (₦${p.price.toLocaleString('en-NG')})`, p.code);
+    o.dataset.price = p.price;
+    return o;
+  }));
+};
+
+$('data').onsubmit = async e => {
+  e.preventDefault();
+  const network = $('dnet').value, phone = $('dphone').value, plan = $('plan').selectedOptions[0];
+  if (!confirm(`Buy ${plan.text} for ${phone}?`)) return;
+  const button = e.submitter;
+  button.disabled = true;
+  say('Processing…');
+  const res = await airtime({ network, phone, code: plan.value, price: Number(plan.dataset.price), key: crypto.randomUUID() }, 'data');
+  if (res) say({ success: 'Data delivered.', refunded: 'Purchase failed. Your money was returned.' }[res.status] || 'Pending. Tap Check pending purchases shortly.');
+  await show();
+  button.disabled = false;
+};
+
+const discos = ['abuja', 'ikeja', 'eko', 'benin', 'ibadan', 'kano', 'portharcourt', 'kaduna', 'jos', 'enugu', 'yola', 'aba'].map(n => n + '-electric');
+const options = list => list.map(([text, value, price]) => { const o = new Option(text, value); if (price) o.dataset.price = price; return o; });
+function setKind() {
+  const power = $('kind').value === 'electricity';
+  $('billamount').hidden = !power;
+  $('billamount').required = power;
+  $('provider').replaceChildren(...options((power ? discos : ['dstv', 'gotv', 'startimes']).map(v => [v, v])));
+  if (power) $('extra').replaceChildren(...options([['Prepaid', 'prepaid'], ['Postpaid', 'postpaid']]));
+  else loadPackages();
+}
+async function loadPackages() {
+  const provider = $('provider').value;
+  $('extra').replaceChildren(new Option('Loading packages…', ''));
+  const res = await airtime({ action: 'plans', kind: 'cable', provider }, 'bills');
+  if ($('kind').value !== 'cable' || provider !== $('provider').value) return;
+  $('extra').replaceChildren(...options((res?.plans ?? []).map(p => [`${p.name} (₦${p.price.toLocaleString('en-NG')})`, p.code, p.price])));
+}
+$('kind').onchange = setKind;
+$('provider').onchange = () => { if ($('kind').value === 'cable') loadPackages(); };
+setKind();
+
+$('bill').onsubmit = async e => {
+  e.preventDefault();
+  const kind = $('kind').value, extra = $('extra').selectedOptions[0];
+  const body = { kind, provider: $('provider').value, number: $('number').value, phone: $('bphone').value, type: extra.value, code: extra.value,
+    amount: Number(kind === 'cable' ? extra.dataset.price : $('billamount').value) };
+  const button = e.submitter;
+  button.disabled = true;
+  say('Verifying…');
+  const found = await airtime({ ...body, action: 'verify' }, 'bills');
+  if (found && confirm(`Pay ₦${body.amount} for ${found.name}, number ${body.number}?`)) {
+    say('Processing…');
+    const res = await airtime({ ...body, key: crypto.randomUUID() }, 'bills');
+    if (res) say({ success: 'Payment successful. ' + (res.token || ''), refunded: 'Payment failed. Your money was returned.' }[res.status] || 'Pending. Tap Check pending purchases shortly.');
+    await show();
+  } else if (found) say('Cancelled.');
+  button.disabled = false;
+};
+
+$('support').onsubmit = async e => {
+  e.preventDefault();
+  const { error } = await sb.from('support_tickets').insert({ message: $('complaint').value });
+  say(error ? 'Complaint not sent. Try again.' : 'Complaint sent.');
+  if (!error) { e.target.reset(); inbox(); }
+};
+$('forgot').onclick = async () => {
+  if (!$('email').value) return say('Type your email first, then tap Forgot password.');
+  await sb.auth.resetPasswordForEmail($('email').value, { redirectTo: location.origin });
+  say('If that email has an account, a reset link has been sent.');
+};
+sb.auth.onAuthStateChange(event => {
+  if (event !== 'PASSWORD_RECOVERY') return;
+  setTimeout(async () => {
+    const password = prompt('Enter a new password (at least 8 characters)');
+    if (!password || password.length < 8) return say('Password not changed. Request a new link.');
+    const { error } = await sb.auth.updateUser({ password });
+    say(error ? error.message : 'Password changed.');
+  });
+});
+
+// Screens: the phone's Back button works because each one has its own #name.
+function route() {
+  const views = [...document.querySelectorAll('[data-view]')];
+  const name = views.some(v => v.dataset.view === location.hash.slice(1)) ? location.hash.slice(1) : 'home';
+  views.forEach(v => v.hidden = v.dataset.view !== name);
+  document.querySelectorAll('nav a').forEach(a => a.toggleAttribute('aria-current', a.hash === '#' + name));
+  scrollTo(0, 0);
+}
+addEventListener('hashchange', () => { say(''); route(); });
+document.querySelectorAll('[data-kind]').forEach(a => a.addEventListener('click', () => { $('kind').value = a.dataset.kind; setKind(); }));
+route();
+
+$('open').onclick = () => { $('fund').hidden = !$('fund').hidden; if (!$('fund').hidden) $('amount').focus(); };
+$('refresh').onclick = show;
+$('out').onclick = async () => { await sb.auth.signOut(); say(''); show(); };
+show();
+</script>
+<script>navigator.serviceWorker?.register('/sw.js').catch(() => {});</script>
+</body>
+</html>
