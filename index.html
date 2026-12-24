@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NDT Datasub</title>
+<style>
+:root{--bg:#eef4f2;--card:#fff;--ink:#0d2b2a;--brand:#00695c;--line:#b7cdc8;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#0e1d1c;--card:#172b29;--ink:#e6f2ef;--brand:#2a9d8f;--line:#35524e;color-scheme:dark}}
+body{margin:0;padding:20px;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:380px;margin:auto}
+input,select,button{box-sizing:border-box;width:100%;padding:12px;margin:6px 0;font:inherit;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+button{background:var(--brand);border-color:var(--brand);color:#fff;font-weight:600}
+button.plain{background:none;color:var(--ink);border-color:var(--line)}
+#balance{font-size:2.6rem;font-weight:700;margin:0}
+[hidden]{display:none}
+</style>
+</head>
+<body>
+<main>
+<h1>NDT Datasub</h1>
+
+<form id="auth">
+  <input id="name" placeholder="Full name (for new accounts)" autocomplete="name">
+  <input id="email" type="email" placeholder="Email" required autocomplete="email">
+  <input id="password" type="password" placeholder="Password (6+ characters)" required minlength="6">
+  <button value="in">Sign in</button>
+  <button value="up" class="plain">Create account</button>
+</form>
+
+<section id="home" hidden>
+  <p id="who"></p>
+  <p>Wallet balance</p>
+  <p id="balance">₦0.00</p>
+  <button id="refresh" class="plain">Refresh balance</button>
+  <form id="fund">
+    <input id="amount" type="number" min="100" step="1" placeholder="Amount in naira (100 or more)" required>
+    <button>Fund wallet</button>
+  </form>
+  <h2>Buy airtime (test)</h2>
+  <form id="airtime">
+    <select id="network" aria-label="Network"><option value="mtn">MTN</option><option value="airtel">Airtel</option><option value="glo">Glo</option><option value="etisalat">9mobile</option></select>
+    <input id="phone" type="tel" pattern="0[0-9]{10}" placeholder="Phone number (11 digits)" required>
+    <input id="airamount" type="number" min="50" max="50000" step="1" placeholder="Airtime amount (50 or more)" required>
+    <button>Buy airtime</button>
+  </form>
+  <button id="check" class="plain">Check pending airtime</button>
+  <button id="out" class="plain">Sign out</button>
+</section>
+
+<p id="msg" role="status"></p>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+const sb = supabase.createClient('https://uwohhxwyepucemqrybos.supabase.co', 'sb_publishable_vmUV7Fe-PNPSDNEl9EhGEw__fP2LGAo');
+const $ = id => document.getElementById(id);
+const say = text => $('msg').textContent = text;
+
+async function show() {
+  const { data: { session } } = await sb.auth.getSession();
+  $('auth').hidden = !!session;
+  $('home').hidden = !session;
+  if (!session) return;
+  const [p, w] = await Promise.all([
+    sb.from('profiles').select('full_name,customer_id').single(),
+    sb.from('wallets').select('balance').single()
+  ]);
+  if (p.error || w.error) return say('Could not load your wallet: ' + (p.error || w.error).message);
+  $('who').textContent = (p.data.full_name || session.user.email) + ' (' + p.data.customer_id + ')';
+  $('balance').textContent = '₦' + (w.data.balance / 100).toLocaleString('en-NG', { minimumFractionDigits: 2 });
+}
+
+$('auth').onsubmit = async e => {
+  e.preventDefault();
+  const creds = { email: $('email').value, password: $('password').value };
+  say('Please wait…');
+  const { data, error } = e.submitter.value === 'up'
+    ? await sb.auth.signUp({ ...creds, options: { data: { full_name: $('name').value } } })
+    : await sb.auth.signInWithPassword(creds);
+  if (error) return say(error.message);
+  say(data.session ? '' : 'Check your email to confirm your account, then sign in here.');
+  show();
+};
+
+$('fund').onsubmit = async e => {
+  e.preventDefault();
+  say('Opening Paystack…');
+  const { data, error } = await sb.functions.invoke('paystack-initialize', {
+    body: { amount: Math.round(Number($('amount').value) * 100) }
+  });
+  if (error) {
+    const detail = await error.context?.json?.().catch(() => null);
+    return say(detail?.error || error.message);
+  }
+  say('After paying, come back to this page and tap Refresh balance.');
+  location.href = data.authorization_url;
+};
+
+async function airtime(body) {
+  const { data, error } = await sb.functions.invoke('airtime', { body });
+  if (!error) return data;
+  const detail = await error.context?.json?.().catch(() => null);
+  say(detail?.error || 'No clear answer. Tap Check pending airtime before buying again.');
+}
+
+$('airtime').onsubmit = async e => {
+  e.preventDefault();
+  const network = $('network').value, phone = $('phone').value, amount = Number($('airamount').value);
+  if (!confirm(`Buy ₦${amount} ${$('network').selectedOptions[0].text} airtime for ${phone}?`)) return;
+  const button = e.submitter;
+  button.disabled = true;
+  say('Processing…');
+  const data = await airtime({ network, phone, amount, key: crypto.randomUUID() });
+  if (data) say({ success: 'Airtime delivered.', refunded: 'Purchase failed. Your money was returned.' }[data.status] || 'Pending. Tap Check pending airtime shortly.');
+  await show();
+  button.disabled = false;
+};
+
+$('check').onclick = async () => {
+  say('Checking…');
+  const data = await airtime({ action: 'check' });
+  if (data) say(data.results.length ? 'Results: ' + data.results.join(', ') : 'No pending airtime.');
+  show();
+};
+
+$('refresh').onclick = show;
+$('out').onclick = async () => { await sb.auth.signOut(); say(''); show(); };
+show();
+</script>
+</body>
+</html>
